@@ -18,7 +18,8 @@
 html,body{margin:0;height:100%;width:100%;overflow:hidden;background:#080605;color:#e9dfc9;
   font:16px/1.5 Georgia,"Palatino Linotype","Book Antiqua",serif;
   -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
-body{position:fixed;inset:0}
+html:not(.top) body{position:fixed;inset:0}
+html.top,html.top body{position:relative}
 #canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none;background:#080605}
 #cover{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.2vmin;
   padding:4vmin 5vmin;text-align:center;z-index:5;
@@ -55,6 +56,8 @@ body{position:fixed;inset:0}
   <div>Turn your phone sideways to play.</div>
 </div>
 <script>
+  // The game's own page (or its Home Screen icon) rather than inside another page.
+  if (window.top === window) document.documentElement.classList.add('top');
   // Phones are 3x sharp; drawing the game at 2x is plenty and saves memory and battery.
   (function () {
     const real = window.devicePixelRatio || 1;
@@ -62,7 +65,7 @@ body{position:fixed;inset:0}
   })();
 // The game data is stored as several base64 text files (each file has to stay small, and
 // the host serves text); these lines hand it to Godot as the usual index.pck.
-const FILES = {"wasm": "engine-b8dfbcfd.wasm", "pck": ["pck-b8dfbcfd-00.txt", "pck-b8dfbcfd-01.txt", "pck-b8dfbcfd-02.txt", "pck-b8dfbcfd-03.txt", "pck-b8dfbcfd-04.txt"]};
+const FILES = {"wasm": "engine-e26be92f.wasm", "pck": ["pck-e26be92f-00.txt", "pck-e26be92f-01.txt", "pck-e26be92f-02.txt", "pck-e26be92f-03.txt", "pck-e26be92f-04.txt"]};
 const realFetch = window.fetch.bind(window);
 window.onLoadError = null;
 // Base64 text to bytes, a piece at a time (the host serves the game data as text).
@@ -150,9 +153,25 @@ window.fetch = function (input, init) {
 <script src="index.js"></script>
 <script>
 {
-  const GODOT_CONFIG = {"args": [], "canvasResizePolicy": 2, "emscriptenPoolSize": 8, "ensureCrossOriginIsolationHeaders": false, "executable": "index", "experimentalVK": false, "fileSizes": {"index.pck": 109890716, "index.wasm": 32012415}, "focusCanvas": true, "gdextensionLibs": [], "godotPoolSize": 4, "serviceWorker": ""};
-  // The page sizes the game itself (fitVisible below), so Godot follows the canvas size.
-  GODOT_CONFIG.canvasResizePolicy = 0;
+  const GODOT_CONFIG = {"args": [], "canvasResizePolicy": 2, "emscriptenPoolSize": 8, "ensureCrossOriginIsolationHeaders": false, "executable": "index", "experimentalVK": false, "fileSizes": {"index.pck": 109892012, "index.wasm": 32012415}, "focusCanvas": true, "gdextensionLibs": [], "godotPoolSize": 4, "serviceWorker": ""};
+  const onTop = window.top === window;
+  // Inside another page the page sizes the game itself (fitVisible below), so Godot follows the
+  // canvas size. On the game's own page Godot fills the window and checks its size every frame.
+  GODOT_CONFIG.canvasResizePolicy = onTop ? 2 : 0;
+  if (onTop) {
+    // iPhone Home Screen apps report the game's box wrong after the phone turns (WebKit bug
+    // 179526), which makes taps land in the wrong place. Godot asks for that box on every tap,
+    // so it gets the box from the page layout instead.
+    const cv = document.getElementById('canvas');
+    cv.getBoundingClientRect = function () {
+      let x = 0, y = 0;
+      for (let e = this; e; e = e.offsetParent) { x += e.offsetLeft; y += e.offsetTop; }
+      return new DOMRect(x - window.scrollX, y - window.scrollY, this.offsetWidth || 1, this.offsetHeight || 1);
+    };
+    // (and nothing may scroll the page away from its top left)
+    const home = () => { if (window.scrollX || window.scrollY) window.scrollTo(0, 0); };
+    for (const ev of ['resize', 'orientationchange', 'scroll']) window.addEventListener(ev, () => { home(); setTimeout(home, 300); });
+  }
   const cover = document.getElementById('cover');
   const play = document.getElementById('play');
   const note = document.getElementById('note');
@@ -222,7 +241,7 @@ window.fetch = function (input, init) {
   // Inside the Claude page on an iPhone the game's box can reach below the bottom of the
   // screen. The game (and the start screen) then fits the part you can see, and grows back
   // when you scroll the page so more of the box shows.
-  (function fitVisible() {
+  if (!onTop) (function fitVisible() {
     const cv = document.getElementById('canvas');
     const probe = document.createElement('div');
     probe.style.cssText = 'position:fixed;inset:0;pointer-events:none;visibility:hidden';

@@ -37,6 +37,8 @@ html.top,html.top body{position:relative}
 #turn{position:absolute;inset:0;z-index:9;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;
   background:#080605;color:#e9dfc9;text-align:center;padding:24px;font-size:20px}
 #turn svg{width:84px;height:84px}
+#crash{margin:0;max-width:44em;font-size:clamp(12px,2.7vmin,15px);color:#f0b48a;text-shadow:0 1px 4px #000;display:none}
+#lost{position:absolute;inset:0;z-index:8;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(8,6,5,.92);color:#e9dfc9;text-align:center;padding:24px;font-size:20px}
 @media (orientation:portrait){body.on #turn{display:flex}}
 @media (prefers-reduced-motion:no-preference){#turn svg{animation:tilt 2.4s ease-in-out infinite}}
 @keyframes tilt{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
@@ -49,8 +51,10 @@ html.top,html.top body{position:relative}
   <p id="tag">Phone test build</p>
   <button id="play" type="button">Tap to play</button>
   <div id="bar"><div id="fill"></div></div>
-  <p id="note">Turn your phone sideways. For the whole screen on an iPhone: Share, then Add to Home Screen, and start it from there. The first start downloads about 224 MB, so Wi-Fi is best.</p>
+  <p id="crash"></p>
+  <p id="note">Turn your phone sideways. For the whole screen on an iPhone: Share, then Add to Home Screen, and start it from there. The first start downloads about 221 MB, so Wi-Fi is best.</p>
 </div>
+<div id="lost"><div>The phone ran out of memory for pictures.</div><button id="reload" type="button" style="font:inherit;padding:.4em 1.4em">Tap to start again</button><div style="font-size:15px;color:#b9ab90">Your climb is saved: choose Continue run.</div></div>
 <div id="turn">
   <svg viewBox="0 0 64 64" fill="none" stroke="#f0cf83" stroke-width="3"><rect x="20" y="6" width="24" height="44" rx="4"/><circle cx="32" cy="43" r="2"/><path d="M50 52c-6 6-16 7-24 3" stroke-linecap="round"/><path d="M27 52l-2 4 4 1" stroke-linecap="round" stroke-linejoin="round"/></svg>
   <div>Turn your phone sideways to play.</div>
@@ -65,7 +69,7 @@ html.top,html.top body{position:relative}
   })();
 // The game data is stored as several base64 text files (each file has to stay small, and
 // the host serves text); these lines hand it to Godot as the usual index.pck.
-const FILES = {"wasm": "engine-d2d8a1e3.wasm", "pck": ["pck-3a726784-00.txt", "pck-d2168322-01.txt", "pck-d2168322-02.txt", "pck-d2168322-03.txt", "pck-d2168322-04.txt", "pck-d2168322-05.txt", "pck-3a726784-06.txt"]};
+const FILES = {"wasm": "engine-d2d8a1e3.wasm", "pck": ["pck-a4f4ae0c-00.txt", "pck-d2168322-01.txt", "pck-d2168322-02.txt", "pck-a4f4ae0c-03.txt", "pck-a4f4ae0c-04.txt", "pck-a4f4ae0c-05.txt", "pck-a4f4ae0c-06.txt"]};
 const realFetch = window.fetch.bind(window);
 window.onLoadError = null;
 // Base64 text to bytes, a piece at a time (the host serves the game data as text).
@@ -153,7 +157,7 @@ window.fetch = function (input, init) {
 <script src="index.js"></script>
 <script>
 {
-  const GODOT_CONFIG = {"args": [], "canvasResizePolicy": 2, "emscriptenPoolSize": 8, "ensureCrossOriginIsolationHeaders": false, "executable": "index", "experimentalVK": false, "fileSizes": {"index.pck": 152330568, "index.wasm": 32012415}, "focusCanvas": true, "gdextensionLibs": [], "godotPoolSize": 4, "serviceWorker": ""};
+  const GODOT_CONFIG = {"args": [], "canvasResizePolicy": 2, "emscriptenPoolSize": 8, "ensureCrossOriginIsolationHeaders": false, "executable": "index", "experimentalVK": false, "fileSizes": {"index.pck": 149567192, "index.wasm": 32012415}, "focusCanvas": true, "gdextensionLibs": [], "godotPoolSize": 4, "serviceWorker": ""};
   const onTop = window.top === window;
   // Inside another page the page sizes the game itself (fitVisible below), so Godot follows the
   // canvas size. On the game's own page Godot fills the window and checks its size every frame.
@@ -207,6 +211,7 @@ window.fetch = function (input, init) {
     note.textContent = 'Downloading the game…';
     document.body.classList.add('on');
     const engine = new Engine(GODOT_CONFIG);
+    window.__eng = engine;
     engine.startGame({
       onProgress: function (cur, total) {
         if (total > 0) {
@@ -283,6 +288,38 @@ window.fetch = function (input, init) {
     watch();
   })();
   window.onLoadError = e => fail('The download stopped (' + (e && e.message ? e.message : 'network error') + '). Check the connection and reload the page.');
+  // Crash recorder: every few seconds the game notes where you are (window.sealBeat). An iPhone
+  // closes a page that uses too much memory and opens it again; then the note is still marked
+  // "playing", and the cover says where it happened, so it can be fixed.
+  const BEAT = 'sealshard-beat';
+  let beat = null;
+  try {
+    const b = JSON.parse(localStorage.getItem(BEAT) || 'null');
+    if (b && b.on && Date.now() - b.t < 12 * 3600e3) {
+      const c = document.getElementById('crash');
+      const where = (b.level ? 'Level ' + b.level + ', ' : '') + String(b.screen || '?').replace(/_/g, ' ') + (b.film ? ', film' : '');
+      c.textContent = (b.lost ? 'Out of picture memory last time: ' : 'The game closed by itself last time: ') +
+        where + ', ' + ((b.heap || 0) + (b.tex || 0)) + ' MB. A screenshot of this helps.';
+      c.style.display = 'block';
+      console.log('LAST CRASH ' + JSON.stringify(b));
+    }
+  } catch (e) {}
+  const save = () => { try { if (beat) localStorage.setItem(BEAT, JSON.stringify(beat)); } catch (e) {} };
+  window.sealBeat = function (info) {
+    beat = Object.assign({t: Date.now(), on: !document.hidden}, info);
+    try { const m = window.__eng && window.__eng.rtenv; if (m && m.HEAP8) beat.heap = Math.round(m.HEAP8.length / 1048576); } catch (e) {}
+    save();
+  };
+  // leaving the game (home button, other app, closing it) is not a crash
+  const away = () => { if (beat) { beat.on = false; save(); } };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) away(); });
+  window.addEventListener('pagehide', away);
+  // If the phone takes the picture memory away, the game can't draw again: say so and start over.
+  document.getElementById('canvas').addEventListener('webglcontextlost', () => {
+    if (beat) { beat.lost = true; save(); }
+    document.getElementById('lost').style.display = 'flex';
+  });
+  document.getElementById('reload').addEventListener('click', () => location.reload());
   play.addEventListener('click', begin);
 }
 </script>

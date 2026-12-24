@@ -52,7 +52,7 @@ html.top,html.top body{position:relative}
   <button id="play" type="button">Tap to play</button>
   <div id="bar"><div id="fill"></div></div>
   <p id="crash"></p>
-  <p id="note">Turn your phone sideways. For the whole screen on an iPhone: Share, then Add to Home Screen, and start it from there. The first start downloads about 218 MB, so Wi-Fi is best.</p>
+  <p id="note">Turn your phone sideways. For the whole screen on an iPhone: Share, then Add to Home Screen, and start it from there. The first start downloads about 211 MB, so Wi-Fi is best.</p>
 </div>
 <div id="lost"><div>The phone ran out of memory for pictures.</div><button id="reload" type="button" style="font:inherit;padding:.4em 1.4em">Tap to start again</button><div style="font-size:15px;color:#b9ab90">Your climb is saved: choose Continue run.</div></div>
 <div id="turn">
@@ -69,7 +69,7 @@ html.top,html.top body{position:relative}
   })();
 // The game data is stored as several base64 text files (each file has to stay small, and
 // the host serves text); these lines hand it to Godot as the usual index.pck.
-const FILES = {"wasm": "engine-d2d8a1e3.wasm", "pck": ["pck-cac35a83-00.txt", "pck-cac35a83-01.txt", "pck-cac35a83-02.txt", "pck-cac35a83-03.txt", "pck-cac35a83-04.txt", "pck-cac35a83-05.txt", "pck-cac35a83-06.txt"]};
+const FILES = {"wasm": "engine-d2d8a1e3.wasm", "pck": ["pck-a2433401-00.txt", "pck-a2433401-01.txt", "pck-a2433401-02.txt", "pck-a2433401-03.txt", "pck-a2433401-04.txt", "pck-a2433401-05.txt"]};
 const realFetch = window.fetch.bind(window);
 window.onLoadError = null;
 // Base64 text to bytes, a piece at a time (the host serves the game data as text).
@@ -157,7 +157,7 @@ window.fetch = function (input, init) {
 <script src="index.js"></script>
 <script>
 {
-  const GODOT_CONFIG = {"args": [], "canvasResizePolicy": 2, "emscriptenPoolSize": 8, "ensureCrossOriginIsolationHeaders": false, "executable": "index", "experimentalVK": false, "fileSizes": {"index.pck": 147632652, "index.wasm": 32012415}, "focusCanvas": true, "gdextensionLibs": [], "godotPoolSize": 4, "serviceWorker": ""};
+  const GODOT_CONFIG = {"args": [], "canvasResizePolicy": 2, "emscriptenPoolSize": 8, "ensureCrossOriginIsolationHeaders": false, "executable": "index", "experimentalVK": false, "fileSizes": {"index.pck": 142173948, "index.wasm": 32012415}, "focusCanvas": true, "gdextensionLibs": [], "godotPoolSize": 4, "serviceWorker": ""};
   const onTop = window.top === window;
   // Inside another page the page sizes the game itself (fitVisible below), so Godot follows the
   // canvas size. On the game's own page Godot fills the window and checks its size every frame.
